@@ -278,6 +278,7 @@ set (n := Zlength (coo_entries coo)).
 forward_call (sh,coo,p,0,n).  (* coo_quicksort(p,0,n); *)
   unfold coo_rep; Exists maxn rp cp vp; entailer!!.
 Intros coo'.
+clear H6 H7. (* entries outside [0,n) are unchanged: vacuous here *)
 clear rp cp vp.
 eapply coo_matrix_wellformed_equiv in H; try apply H4.
 generalize H4; intros [? [? ?]].

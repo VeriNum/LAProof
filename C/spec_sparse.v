@@ -54,6 +54,37 @@ Definition coo_rep (sh: share) (coo: coo_matrix Tdouble) (p: val) : mpred :=
     (map (fun e => Vfloat (snd e)) (coo_entries coo) 
      ++ Zrepeat Vundef (maxn-(Zlength (coo_entries coo)))) vp.
 
+(** [coo_rep'] is the body of [coo_rep] with the capacity and array
+  pointers exposed, so that [coo_tokens] can refer to them. *)
+Definition coo_rep' (sh: share) (coo: coo_matrix Tdouble) (maxn: Z) (rp cp vp: val) (p: val) : mpred :=
+ !! (0 <= Zlength (coo_entries coo) <= maxn /\ maxn <= Int.max_signed
+     /\ 0 <= coo_rows coo < Int.max_signed
+     /\ 0 <= coo_cols coo < Int.max_signed /\ coo_matrix_wellformed coo) &&
+  data_at sh t_coo (rp, (cp, (vp, (Vint (Int.repr (Zlength (coo_entries coo))), (Vint (Int.repr maxn),
+                     (Vint (Int.repr (coo_rows coo)),
+                     (Vint (Int.repr (coo_cols coo))))))))) p *
+  data_at sh (tarray tuint maxn)
+    (map (fun e => Vint (Int.repr (fst (fst e)))) (coo_entries coo)
+     ++ Zrepeat Vundef (maxn-(Zlength (coo_entries coo)))) rp *
+  data_at sh (tarray tuint maxn)
+    (map (fun e => Vint (Int.repr (snd (fst e)))) (coo_entries coo)
+     ++ Zrepeat Vundef (maxn-(Zlength (coo_entries coo)))) cp *
+  data_at sh (tarray tdouble maxn)
+    (map (fun e => Vfloat (snd e)) (coo_entries coo)
+     ++ Zrepeat Vundef (maxn-(Zlength (coo_entries coo)))) vp.
+
+Lemma coo_rep_eq: forall sh coo p,
+  coo_rep sh coo p = EX (maxn: Z) (rp cp vp: val), coo_rep' sh coo maxn rp cp vp p.
+Proof. reflexivity. Qed.
+
+(** The malloc tokens of a COO matrix depend only on its capacity, not its contents,
+  so they survive [add_to_coo_matrix] and sorting. *)
+Definition coo_tokens (sh: share) (maxn: Z) (rp cp vp: val) (p: val) : mpred :=
+  spec_malloc.malloc_token sh t_coo p *
+  spec_malloc.malloc_token sh (tarray tuint maxn) rp *
+  spec_malloc.malloc_token sh (tarray tuint maxn) cp *
+  spec_malloc.malloc_token sh (tarray tdouble maxn) vp.
+
 Definition coo_to_csr_matrix_spec :=
  DECLARE _coo_to_csr_matrix
  WITH sh: share, coo: coo_matrix Tdouble, p: val, gv: globals
@@ -207,8 +238,12 @@ Definition coo_quicksort_spec :=
     SEP (coo_rep sh coo p)
  POST [ tvoid ]
    EX coo': coo_matrix Tdouble,
-    PROP(coo_matrix_equiv coo coo'; 
-         sorted coord_le (sublist base (base+n) (coo_entries coo')))
+    PROP(coo_matrix_equiv coo coo';
+         sorted coord_le (sublist base (base+n) (coo_entries coo'));
+         (* entries outside [base, base+n) are untouched; needed for the recursive calls *)
+         sublist 0 base (coo_entries coo') = sublist 0 base (coo_entries coo);
+         sublist (base+n) (Zlength (coo_entries coo)) (coo_entries coo') =
+           sublist (base+n) (Zlength (coo_entries coo)) (coo_entries coo))
     RETURN( )
     SEP (coo_rep sh coo' p).
 
@@ -227,10 +262,37 @@ Definition coo_count_spec :=
     SEP (coo_rep sh coo p).
 
 
-Definition coo_less_spec : ident*funspec := 
- (_coo_less, vacuous_funspec (Internal f_coo_less)).
-Definition create_coo_matrix_spec : ident*funspec := 
- (_create_coo_matrix, vacuous_funspec (Internal f_create_coo_matrix)).
+(* coo_less is the strict lexicographic order on coordinates, i.e. not (b <= a) *)
+Definition coo_less_spec :=
+ DECLARE _coo_less
+ WITH sh: share, coo: coo_matrix Tdouble, p: val, a: Z, b: Z
+ PRE [ tptr t_coo, tuint, tuint ]
+    PROP(readable_share sh;
+         0 <= a < Zlength (coo_entries coo);
+         0 <= b < Zlength (coo_entries coo))
+    PARAMS( p; Vint (Int.repr a); Vint (Int.repr b))
+    SEP (coo_rep sh coo p)
+ POST [ tint ]
+    PROP()
+    RETURN( Val.of_bool (negb (coord_leb (Znth b (coo_entries coo)) (Znth a (coo_entries coo)))) )
+    SEP (coo_rep sh coo p).
+
+Definition create_coo_matrix_spec :=
+  DECLARE _create_coo_matrix
+  WITH maxn: Z, rows: Z, cols: Z, gv: globals
+  PRE [ tuint, tuint, tuint ]
+    PROP(0 <= maxn <= Int.max_signed;
+         0 <= rows < Int.max_signed;
+         0 <= cols < Int.max_signed)
+    PARAMS (Vint (Int.repr maxn); Vint (Int.repr rows); Vint (Int.repr cols)) GLOBALS (gv)
+    SEP( mem_mgr gv )
+  POST [ tptr t_coo ]
+   EX (p: val) (rp cp vp: val),
+    PROP ()
+    RETURN (p)
+    SEP(coo_rep' Ews (Build_coo_matrix _ rows cols nil) maxn rp cp vp p;
+        coo_tokens Ews maxn rp cp vp p;
+        mem_mgr gv).
 
 Definition SparseASI : funspecs := [ 
    csr_matrix_rows_spec;
