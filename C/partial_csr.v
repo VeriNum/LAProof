@@ -1516,7 +1516,9 @@ Lemma partial_CSR_properties:
             /\ Zlength (csr_col_ind csr) = count_distinct (coo_entries coo)
             /\ map Vint (map Int.repr (csr_col_ind csr)) = COLIND
             /\ map Vint (map Int.repr (csr_row_ptr csr)) = ROWPTR
-            /\ Zlength (csr_vals csr) = count_distinct (coo_entries coo).
+            /\ Zlength (csr_vals csr) = count_distinct (coo_entries coo)
+            /\ csr_matrix_wellformed csr
+            /\ coo_csr coo csr.
 Proof.
 intros.
 inversion_clear H.

@@ -196,8 +196,7 @@ start_function.
 rename H into H'. rename H0 into H; rename H1 into H0; rename H2 into H1;
 rename H3 into H2; rename H4 into FINmval.
 assert (0 <= matrix_rows mval) by (unfold matrix_rows; rep_lia).
-unfold csr_rep, csr_rep'.
-Intros vp ci rp.
+unfold csr_rep'. Intros.
 forward.
 forward.
 forward.
@@ -269,8 +268,7 @@ entailer!.
 clear - H4.
 unfold matrix_rows, matrix_vector_mult in *.
 rewrite sublist_same in H4 by list_solve. auto.
-unfold csr_rep, csr_rep'.
-Exists vp ci rp.
+unfold csr_rep'.
 rewrite (csr_to_matrix_rows _ _ H').
 cancel.
 Qed.
@@ -313,7 +311,7 @@ Qed.
 Lemma body_coo_less : semax_body Vprog Gprog f_coo_less coo_less_spec.
 Proof.
 start_function.
-unfold coo_rep. Intros maxn rp cp vp.
+unfold coo_rep'. Intros.
 assert (WF := H5).
 destruct H5 as [_ HF]. rewrite Forall_Znth in HF.
 set (el := coo_entries coo) in *.
@@ -330,14 +328,14 @@ rewrite Znth_app1, Znth_map by list_solve.
 forward_if.
 - (* ra < rb *)
   forward.
-  unfold coo_rep; Exists maxn rp cp vp; entailer!!.
+  unfold coo_rep'; entailer!!.
   destruct (Znth a el) as [[ra ca] xa], (Znth b el) as [[rb cb] xb].
   simpl in *. unfold coord_leb; simpl.
   destruct (Z.ltb_spec rb ra), (Z.eqb_spec rb ra), (Z.leb_spec cb ca); try lia; reflexivity.
 - forward_if.
   + (* ra > rb *)
     forward.
-    unfold coo_rep; Exists maxn rp cp vp; entailer!!.
+    unfold coo_rep'; entailer!!.
     destruct (Znth a el) as [[ra ca] xa], (Znth b el) as [[rb cb] xb].
     simpl in *. unfold coord_leb; simpl.
     destruct (Z.ltb_spec rb ra), (Z.eqb_spec rb ra), (Z.leb_spec cb ca); try lia; reflexivity.
@@ -350,7 +348,7 @@ forward_if.
       { rewrite Znth_app1, Znth_map by list_solve. entailer!!. }
     rewrite Znth_app1, Znth_map by list_solve.
     forward.
-    unfold coo_rep; Exists maxn rp cp vp; entailer!!.
+    unfold coo_rep'; entailer!!.
     destruct (Znth a el) as [[ra ca] xa], (Znth b el) as [[rb cb] xb].
     simpl in *. unfold coord_leb; simpl.
     unfold Int.ltu; rewrite !Int.unsigned_repr by rep_lia.
@@ -770,7 +768,7 @@ Lemma body_coo_quicksort: semax_body Vprog Gprog f_coo_quicksort coo_quicksort_s
 Proof.
 start_function.
 assert_PROP (Zlength (coo_entries coo) <= Int.max_signed) as Hmax. {
-  unfold coo_rep. Intros maxn rp cp vp. entailer!.
+  unfold coo_rep'. entailer!.
 }
 forward_if (n <> 0).
 - forward.
@@ -788,7 +786,7 @@ forward_if (n <> 0).
            perm_within base (base+n) (coo_entries coo) bl;
            qs_left base n lo bl; qs_right base n hi bl)
      LOCAL (temp _lo (Vint (Int.repr lo)); temp _hi (Vint (Int.repr hi)); temp _p p)
-     SEP (coo_rep sh (coo_upd coo bl) p)).
+     SEP (coo_rep' sh (coo_upd coo bl) maxn rp cp vp p)).
   + Exists base (base+n-1) (coo_entries coo).
     rewrite coo_upd_eta.
     entailer!!.
@@ -806,16 +804,16 @@ forward_if (n <> 0).
     }
     clearbody mid.
     (* median of three *)
-    forward_call (sh, coo_upd coo bl, p, mid, lo).  (* t'1 = coo_less(p,mid,lo) *)
+    forward_call (sh, coo_upd coo bl, p, maxn, rp, cp, vp, mid, lo).  (* t'1 = coo_less(p,mid,lo) *)
       { simpl; lia. }
     simpl coo_entries.
     forward_if (EX bl1: list (Z*Z*ftype Tdouble),
       PROP (perm_within lo (hi+1) bl bl1; coord_le (Znth lo bl1) (Znth mid bl1))
       LOCAL (temp _mid (Vint (Int.repr mid)); temp _lo (Vint (Int.repr lo));
              temp _hi (Vint (Int.repr hi)); temp _p p)
-      SEP (coo_rep sh (coo_upd coo bl1) p)).
+      SEP (coo_rep' sh (coo_upd coo bl1) maxn rp cp vp p)).
     { apply typed_true_of_bool, coord_less_true in H8. destruct H8 as [H8 _].
-      forward_call (sh, coo_upd coo bl, p, mid, lo).  (* swap(p,mid,lo) *)
+      forward_call (sh, coo_upd coo bl, p, maxn, rp, cp, vp, mid, lo).  (* swap(p,mid,lo) *)
         { simpl; split; auto; lia. }
       after_swap coo.
       Exists (swap_list mid lo bl).
@@ -831,7 +829,7 @@ forward_if (n <> 0).
     assert (Hlen1 := perm_within_Zlength _ _ _ _ H8).
     assert (WF1: coo_matrix_wellformed (coo_upd coo bl1))
       by (apply coo_upd_wellformed; eauto using Permutation_trans, perm_within_Permutation).
-    forward_call (sh, coo_upd coo bl1, p, hi, mid).  (* t'3 = coo_less(p,hi,mid) *)
+    forward_call (sh, coo_upd coo bl1, p, maxn, rp, cp, vp, hi, mid).  (* t'3 = coo_less(p,hi,mid) *)
       { simpl; lia. }
     simpl coo_entries.
     forward_if (EX bl2: list (Z*Z*ftype Tdouble),
@@ -839,9 +837,9 @@ forward_if (n <> 0).
             coord_le (Znth lo bl2) (Znth mid bl2); coord_le (Znth mid bl2) (Znth hi bl2))
       LOCAL (temp _mid (Vint (Int.repr mid)); temp _lo (Vint (Int.repr lo));
              temp _hi (Vint (Int.repr hi)); temp _p p)
-      SEP (coo_rep sh (coo_upd coo bl2) p)).
+      SEP (coo_rep' sh (coo_upd coo bl2) maxn rp cp vp p)).
     { apply typed_true_of_bool, coord_less_true in H10. destruct H10 as [H10 _].
-      forward_call (sh, coo_upd coo bl1, p, mid, hi).  (* swap(p,mid,hi) *)
+      forward_call (sh, coo_upd coo bl1, p, maxn, rp, cp, vp, mid, hi).  (* swap(p,mid,hi) *)
         { simpl; split; auto; lia. }
       after_swap coo.
       set (bl1' := swap_list mid hi bl1).
@@ -851,12 +849,12 @@ forward_if (n <> 0).
         by (apply coo_upd_wellformed; eauto using Permutation_trans, perm_within_Permutation).
       assert (Hm1: Znth mid bl1' = Znth hi bl1) by (apply Znth_swap_list_a; lia).
       assert (Hh1: Znth hi bl1' = Znth mid bl1) by (apply Znth_swap_list_b; lia).
-      forward_call (sh, coo_upd coo bl1', p, mid, lo).  (* t'2 = coo_less(p,mid,lo) *)
+      forward_call (sh, coo_upd coo bl1', p, maxn, rp, cp, vp, mid, lo).  (* t'2 = coo_less(p,mid,lo) *)
         { simpl; lia. }
       simpl coo_entries.
       forward_if.
       - apply typed_true_of_bool, coord_less_true in H11. destruct H11 as [H11 _].
-        forward_call (sh, coo_upd coo bl1', p, mid, lo).  (* swap(p,mid,lo) *)
+        forward_call (sh, coo_upd coo bl1', p, maxn, rp, cp, vp, mid, lo).  (* swap(p,mid,lo) *)
           { simpl; split; auto; lia. }
         after_swap coo.
         Exists (swap_list mid lo bl1').
@@ -898,7 +896,7 @@ forward_if (n <> 0).
        LOCAL (temp _left (Vint (Int.repr left)); temp _right (Vint (Int.repr right));
               temp _mid (Vint (Int.repr mid')); temp _lo (Vint (Int.repr lo));
               temp _hi (Vint (Int.repr hi)); temp _p p)
-       SEP (coo_rep sh (coo_upd coo bl3) p))
+       SEP (coo_rep' sh (coo_upd coo bl3) maxn rp cp vp p))
      continue:
      (EX left: Z, EX right: Z, EX mid': Z, EX bl3: list (Z*Z*ftype Tdouble),
        PROP (lo < left <= right + 2; lo <= right < hi; left <= hi; lo <= mid' < hi;
@@ -909,7 +907,7 @@ forward_if (n <> 0).
        LOCAL (temp _left (Vint (Int.repr left)); temp _right (Vint (Int.repr right));
               temp _mid (Vint (Int.repr mid')); temp _lo (Vint (Int.repr lo));
               temp _hi (Vint (Int.repr hi)); temp _p p)
-       SEP (coo_rep sh (coo_upd coo bl3) p))
+       SEP (coo_rep' sh (coo_upd coo bl3) maxn rp cp vp p))
      break:
      (EX left: Z, EX right: Z, EX bl3: list (Z*Z*ftype Tdouble),
        PROP (lo < left; lo <= right < hi; right + 1 <= left <= right + 2; left <= hi;
@@ -918,7 +916,7 @@ forward_if (n <> 0).
              forall i, right < i <= hi -> coord_le pv (Znth i bl3))
        LOCAL (temp _left (Vint (Int.repr left)); temp _right (Vint (Int.repr right));
               temp _lo (Vint (Int.repr lo)); temp _hi (Vint (Int.repr hi)); temp _p p)
-       SEP (coo_rep sh (coo_upd coo bl3) p)).
+       SEP (coo_rep' sh (coo_upd coo bl3) maxn rp cp vp p)).
     { (* precondition of the partition loop *)
       Exists (lo+1) (hi-1) mid bl2.
       entailer!!.
@@ -937,7 +935,7 @@ forward_if (n <> 0).
          LOCAL (temp _left (Vint (Int.repr left')); temp _right (Vint (Int.repr right));
                 temp _mid (Vint (Int.repr mid')); temp _lo (Vint (Int.repr lo));
                 temp _hi (Vint (Int.repr hi)); temp _p p)
-         SEP (coo_rep sh (coo_upd coo bl3) p))
+         SEP (coo_rep' sh (coo_upd coo bl3) maxn rp cp vp p))
        break:
        (EX left': Z,
          PROP (lo < left' <= right + 1;
@@ -946,10 +944,10 @@ forward_if (n <> 0).
          LOCAL (temp _left (Vint (Int.repr left')); temp _right (Vint (Int.repr right));
                 temp _mid (Vint (Int.repr mid')); temp _lo (Vint (Int.repr lo));
                 temp _hi (Vint (Int.repr hi)); temp _p p)
-         SEP (coo_rep sh (coo_upd coo bl3) p)).
+         SEP (coo_rep' sh (coo_upd coo bl3) maxn rp cp vp p)).
       { Exists left. entailer!!. }
       { clear left H13 H18. Intros left.
-        forward_call (sh, coo_upd coo bl3, p, left, mid').  (* t'4 = coo_less(p,left,mid) *)
+        forward_call (sh, coo_upd coo bl3, p, maxn, rp, cp, vp, left, mid').  (* t'4 = coo_less(p,left,mid) *)
           { simpl; lia. }
         simpl coo_entries.
         rewrite H17.
@@ -975,7 +973,7 @@ forward_if (n <> 0).
          LOCAL (temp _left (Vint (Int.repr left)); temp _right (Vint (Int.repr right'));
                 temp _mid (Vint (Int.repr mid')); temp _lo (Vint (Int.repr lo));
                 temp _hi (Vint (Int.repr hi)); temp _p p)
-         SEP (coo_rep sh (coo_upd coo bl3) p))
+         SEP (coo_rep' sh (coo_upd coo bl3) maxn rp cp vp p))
        break:
        (EX right': Z,
          PROP (lo <= right' < hi; left <= right' + 1;
@@ -984,10 +982,10 @@ forward_if (n <> 0).
          LOCAL (temp _left (Vint (Int.repr left)); temp _right (Vint (Int.repr right'));
                 temp _mid (Vint (Int.repr mid')); temp _lo (Vint (Int.repr lo));
                 temp _hi (Vint (Int.repr hi)); temp _p p)
-         SEP (coo_rep sh (coo_upd coo bl3) p)).
+         SEP (coo_rep' sh (coo_upd coo bl3) maxn rp cp vp p)).
       { Exists right. entailer!!. }
       { Intros right'.
-        forward_call (sh, coo_upd coo bl3, p, mid', right').  (* t'5 = coo_less(p,mid,right) *)
+        forward_call (sh, coo_upd coo bl3, p, maxn, rp, cp, vp, mid', right').  (* t'5 = coo_less(p,mid,right) *)
           { simpl; lia. }
         simpl coo_entries.
         rewrite H17.
@@ -1008,7 +1006,7 @@ forward_if (n <> 0).
       Intros right'.
       forward_if.
       - (* left < right: swap and advance *)
-        forward_call (sh, coo_upd coo bl3, p, left, right').  (* swap(p,left,right) *)
+        forward_call (sh, coo_upd coo bl3, p, maxn, rp, cp, vp, left, right').  (* swap(p,left,right) *)
           { simpl; split; auto; lia. }
         after_swap coo.
         set (bl4 := swap_list left right' bl3).
@@ -1024,7 +1022,7 @@ forward_if (n <> 0).
           LOCAL (temp _left (Vint (Int.repr left)); temp _right (Vint (Int.repr right'));
                  temp _mid (Vint (Int.repr mid'')); temp _lo (Vint (Int.repr lo));
                  temp _hi (Vint (Int.repr hi)); temp _p p)
-          SEP (coo_rep sh (coo_upd coo bl4) p)).
+          SEP (coo_rep' sh (coo_upd coo bl4) maxn rp cp vp p)).
         + forward. Exists right'. entailer!!; try (rewrite Hr4; auto).
         + forward_if.
           * forward. Exists left. entailer!!; try (rewrite Hl4; auto).
@@ -1065,7 +1063,7 @@ forward_if (n <> 0).
       by (apply coo_upd_wellformed; eauto using Permutation_trans, perm_within_Permutation).
     forward_if.
     { (* recursively sort [left,hi], continue with [lo,right] *)
-      forward_call (sh, coo_upd coo bl3, p, left, hi-left+1).
+      forward_call (sh, coo_upd coo bl3, p, maxn, rp, cp, vp, left, hi-left+1).
         { simpl; lia. }
       Intros coo4.
       simpl coo_entries in *.
@@ -1099,7 +1097,7 @@ forward_if (n <> 0).
       - apply derives_refl.
     }
     { (* recursively sort [lo,right], continue with [left,hi] *)
-      forward_call (sh, coo_upd coo bl3, p, lo, right-lo+1).
+      forward_call (sh, coo_upd coo bl3, p, maxn, rp, cp, vp, lo, right-lo+1).
         { simpl; lia. }
       Intros coo4.
       simpl coo_entries in *.
@@ -1141,4 +1139,247 @@ forward_if (n <> 0).
     * apply (qs_done base n lo hi bl); auto; lia.
     * eapply perm_within_prefix; eauto; lia.
     * eapply perm_within_suffix; eauto; lia.
+Qed.
+
+(** * Verification of [swap] *)
+
+Lemma swap_list_map_app: forall {A B} {IA: Inhabitant A} {IB: Inhabitant B}
+   (f: A -> B) a b (l: list A) (u: list B),
+  0 <= a < Zlength l -> 0 <= b < Zlength l ->
+  upd_Znth b (upd_Znth a (map f l ++ u) (f (Znth b l))) (f (Znth a l)) =
+  map f (swap_list a b l) ++ u.
+Proof.
+intros.
+apply Znth_eq_ext. rewrite Zlength_app, Zlength_map, Zlength_swap_list. list_solve.
+intros i Hi. autorewrite with sublist in Hi.
+destruct (zeq i b).
+- subst. rewrite upd_Znth_same by (rewrite ?Zlength_upd_Znth, Zlength_app, Zlength_map; lia).
+  rewrite app_Znth1, Znth_map, Znth_swap_list_b by (rewrite ?Zlength_map, ?Zlength_swap_list; lia). auto.
+- rewrite Znth_upd_Znth_diff by auto.
+  destruct (zeq i a).
+  + subst. rewrite upd_Znth_same by (rewrite Zlength_app, Zlength_map; lia).
+    rewrite app_Znth1, Znth_map, Znth_swap_list_a by (rewrite ?Zlength_map, ?Zlength_swap_list; lia). auto.
+  + rewrite Znth_upd_Znth_diff by auto.
+    destruct (zlt i (Zlength l)).
+    * rewrite !app_Znth1, !Znth_map, Znth_swap_list_other by (rewrite ?Zlength_map, ?Zlength_swap_list; lia).
+      auto.
+    * rewrite !app_Znth2 by (rewrite ?Zlength_map, ?Zlength_swap_list; lia).
+      rewrite !Zlength_map, Zlength_swap_list. auto.
+Qed.
+
+Lemma body_swap: semax_body Vprog Gprog f_swap swap_spec.
+Proof.
+start_function.
+unfold coo_rep'. Intros.
+set (el := coo_entries coo) in *.
+forward.
+forward.  (* i = p->row_ind[a] *)
+  { rewrite Znth_app1, Znth_map by list_solve. entailer!!. }
+rewrite Znth_app1, Znth_map by list_solve.
+forward.
+forward.  (* j = p->col_ind[a] *)
+  { rewrite Znth_app1, Znth_map by list_solve. entailer!!. }
+rewrite Znth_app1, Znth_map by list_solve.
+forward.
+forward.  (* x = p->val[a] *)
+  { change float with (ftype Tdouble) in *. rewrite Znth_app1, Znth_map by list_solve. entailer!!. }
+change float with (ftype Tdouble) in *.
+rewrite Znth_app1, Znth_map by list_solve.
+forward.
+forward.
+forward.  (* p->row_ind[b] *)
+  { rewrite Znth_app1, Znth_map by list_solve. entailer!!. }
+rewrite Znth_app1, Znth_map by list_solve.
+forward.  (* p->row_ind[a] = p->row_ind[b] *)
+forward.
+forward.
+forward.  (* p->col_ind[b] *)
+  { rewrite Znth_app1, Znth_map by list_solve. entailer!!. }
+rewrite Znth_app1, Znth_map by list_solve.
+forward.  (* p->col_ind[a] = p->col_ind[b] *)
+forward.
+forward.
+forward.  (* p->val[b] *)
+  { change float with (ftype Tdouble) in *. rewrite Znth_app1, Znth_map by list_solve. entailer!!. }
+change float with (ftype Tdouble) in *.
+rewrite Znth_app1, Znth_map by list_solve.
+forward.  (* p->val[a] = p->val[b] *)
+forward.
+forward.  (* p->row_ind[b] = i *)
+forward.
+forward.  (* p->col_ind[b] = j *)
+forward.
+forward.  (* p->val[b] = x *)
+Exists (coo_upd coo (swap_list a b el)).
+entailer!!.
+unfold coo_rep'.
+simpl coo_entries. rewrite Zlength_swap_list.
+rewrite <- !(swap_list_map_app _ a b el) by lia.
+entailer!!.
+apply coo_upd_wellformed; auto.
+apply Permutation_swap_list; auto.
+Qed.
+
+(** * Verification of [csr_find] and [add_to_csr_matrix] *)
+
+Lemma csr_rows_eq: forall {t} (csr: csr_matrix t), csr_rows csr = Zlength (csr_row_ptr csr) - 1.
+Proof. destruct csr; reflexivity. Qed.
+
+(** Facts about row [r] of a well-formed CSR matrix: its bounds, and that the
+  column indices in it are strictly increasing and within [0, csr_cols). *)
+Lemma csr_row_facts: forall {t} (csr: csr_matrix t) r,
+  csr_matrix_wellformed csr -> 0 <= r < csr_rows csr ->
+  0 <= Znth r (csr_row_ptr csr) <= Znth (r+1) (csr_row_ptr csr) /\
+  Znth (r+1) (csr_row_ptr csr) <= Zlength (csr_col_ind csr) /\
+  Znth (r+1) (csr_row_ptr csr) <= Int.max_unsigned /\
+  (forall a b, Znth r (csr_row_ptr csr) <= a < b /\ b < Znth (r+1) (csr_row_ptr csr) ->
+       Znth a (csr_col_ind csr) < Znth b (csr_col_ind csr)) /\
+  (forall a, Znth r (csr_row_ptr csr) <= a < Znth (r+1) (csr_row_ptr csr) ->
+       0 <= Znth a (csr_col_ind csr) < csr_cols csr).
+Proof.
+intros.
+pose proof (csr_rows_eq csr).
+destruct H.
+set (R := csr_row_ptr csr) in *.
+set (C := csr_col_ind csr) in *.
+pose proof (rowptr_sorted_e R CSR_wf_sorted r (r+1) ltac:(lia)).
+pose proof (rowptr_sorted_e R CSR_wf_sorted (r+1) (csr_rows csr) ltac:(lia)).
+specialize (CSR_wf_rowsorted r H0).
+set (lo := Znth r R) in *. set (hi := Znth (r+1) R) in *.
+set (L := -1 :: sublist lo hi C ++ [csr_cols csr]) in CSR_wf_rowsorted.
+assert (HL: Zlength L = hi - lo + 2) by (subst L; list_solve).
+assert (HLa: forall a, lo <= a < hi -> Znth (a-lo+1) L = Znth a C)
+  by (intros; subst L; list_solve).
+assert (HL0: Znth 0 L = -1) by (subst L; list_solve).
+assert (HLe: Znth (hi-lo+1) L = csr_cols csr) by (subst L; list_solve).
+pose proof (sorted_e _ CSR_wf_rowsorted) as SL.
+split3; [lia | lia | split3]; [lia | | ].
+- intros a b Hab.
+  rewrite <- (HLa a), <- (HLa b) by lia.
+  apply SL; lia.
+- intros a Ha. rewrite <- (HLa a) by lia.
+  split.
+  + pose proof (SL 0 (a-lo+1) ltac:(lia) ltac:(lia)). lia.
+  + rewrite <- HLe. apply SL; lia.
+Qed.
+
+Lemma divu2_repr: forall x, 0 <= x <= Int.max_unsigned ->
+  Int.divu (Int.repr x) (Int.repr 2) = Int.repr (x / 2).
+Proof.
+intros. unfold Int.divu. rewrite !Int.unsigned_repr by rep_lia. reflexivity.
+Qed.
+
+Lemma body_csr_find: semax_body Vprog Gprog f_csr_find csr_find_spec.
+Proof.
+start_function.
+unfold csr_rep'. Intros.
+pose proof (csr_rows_eq csr) as HR.
+destruct (csr_row_facts csr i H H0) as [Hlo [Hhi [Hhimax [Hsort Hcol]]]].
+forward.  (* col_ind = m->col_ind *)
+forward.  (* row_ptr = m->row_ptr *)
+forward.  (* lo = row_ptr[i] *)
+forward.  (* end = row_ptr[i+1] *)
+forward.  (* hi = end *)
+set (lo0 := Znth i (csr_row_ptr csr)) in *.
+set (hi0 := Znth (i+1) (csr_row_ptr csr)) in *.
+forward_while
+ (EX lo: Z, EX hi: Z,
+   PROP (lo0 <= lo <= hi; hi <= hi0;
+         forall k, lo0 <= k < hi0 -> Znth k (csr_col_ind csr) = j -> lo <= k < hi)
+   LOCAL (temp _lo (Vint (Int.repr lo)); temp _hi (Vint (Int.repr hi));
+          temp _end (Vint (Int.repr hi0));
+          temp _col_ind ci; temp _row_ptr rp; temp _j (Vint (Int.repr j)))
+   SEP (data_at sh t_csr (v,(ci,(rp,(Vint (Int.repr (csr_rows csr)), Vint (Int.repr (csr_cols csr)))))) p;
+        data_at sh (tarray tdouble (Zlength (csr_col_ind csr))) (map Vfloat (csr_vals csr)) v;
+        data_at sh (tarray tuint (Zlength (csr_col_ind csr)))
+          (map Vint (map Int.repr (csr_col_ind csr))) ci;
+        data_at sh (tarray tuint (csr_rows csr + 1))
+          (map Vint (map Int.repr (csr_row_ptr csr))) rp))%assert.
+- Exists lo0 hi0. entailer!!.
+- entailer!!.
+- forward.  (* mid = lo + (hi-lo)/2 *)
+  rewrite sub_repr, divu2_repr, add_repr by rep_lia.
+  set (mid := lo + (hi - lo) / 2).
+  assert (Hmid: lo <= mid < hi). {
+    subst mid. pose proof (Z.div_pos (hi-lo) 2 ltac:(lia) ltac:(lia)).
+    pose proof (Z.div_lt (hi-lo) 2 ltac:(lia) ltac:(lia)). lia.
+  }
+  clearbody mid.
+  assert (Hc := Hcol mid ltac:(lia)).
+  forward.  (* c = col_ind[mid] *)
+  try rewrite !Znth_map by list_solve.
+  forward_if.
+  + (* c == j *)
+    forward.
+    Exists mid.
+    unfold csr_rep'.
+    entailer!!.
+    left. split; [lia | ].
+    apply repr_inj_unsigned; auto; rep_lia.
+  + forward_if.
+    * (* c < j *)
+      forward.
+      Exists (mid+1, hi).
+      entailer!!.
+      repeat (match goal with |- _ /\ _ => split; [lia | ] end).
+      intros k ? ?.
+      specialize (H6 k ltac:(auto) ltac:(auto)).
+      assert (k <> mid) by (intro; subst; contradiction).
+      destruct (zlt k mid); [ | lia].
+      pose proof (Hsort k mid ltac:(lia)). lia.
+    * (* c > j *)
+      forward.
+      Exists (lo, mid).
+      entailer!!.
+      repeat (match goal with |- _ /\ _ => split; [lia | ] end).
+      intros k ? ?.
+      specialize (H6 k ltac:(auto) ltac:(auto)).
+      assert (k <> mid) by (intro; subst; contradiction).
+      destruct (zlt mid k); [ | lia].
+      pose proof (Hsort mid k ltac:(lia)). lia.
+- forward.  (* return end *)
+  Exists hi0.
+  unfold csr_rep'.
+  entailer!!.
+  right. split; auto.
+  intros k ? ?.
+  specialize (H6 k ltac:(auto) ltac:(auto)). lia.
+Qed.
+
+Lemma body_add_to_csr_matrix: semax_body Vprog Gprog f_add_to_csr_matrix add_to_csr_matrix_spec.
+Proof.
+start_function.
+forward_call (sh, csr, p, v, ci, rp, i, j).  (* k = csr_find(m,i,j) *)
+Intros k.
+pose proof (csr_rows_eq csr) as HR.
+destruct (csr_row_facts csr i H H0) as [Hlo [Hhi [Hhimax [Hsort Hcol]]]].
+assert (Hk: Znth i (csr_row_ptr csr) <= k <= Znth (i+1) (csr_row_ptr csr))
+  by (destruct H4 as [[? ?] | [? ?]]; lia).
+assert (Hvals: Zlength (csr_vals csr) = Zlength (csr_col_ind csr)) by (destruct H; auto).
+unfold csr_rep'. Intros.
+forward.  (* t'2 = m->row_ptr *)
+forward.  (* t'3 = row_ptr[i+1] *)
+forward_if.
+- (* found *)
+  assert (Hk': k < Znth (i+1) (csr_row_ptr csr)) by (destruct H4 as [[? ?] | [? ?]]; lia).
+  forward.
+  forward.
+  forward.  (* val[k] *)
+  forward.  (* val[k] += x *)
+  Exists k.
+  unfold csr_add_at. rewrite if_true by auto.
+  entailer!!.
+  unfold csr_rep'.
+  rewrite !csr_rows_eq. simpl csr_row_ptr.
+  change float with (ftype Tdouble) in *. rewrite Znth_map by lia. simpl force_val.
+  change (Float.add ?a ?b) with (BPLUS a b).
+  first [rewrite upd_Znth_map | rewrite <- upd_Znth_map].
+  cancel.
+- (* not found *)
+  forward.
+  Exists k.
+  unfold csr_add_at. rewrite if_false by lia.
+  entailer!!.
+  unfold csr_rep'.
+  entailer!!.
 Qed.
