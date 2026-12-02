@@ -49,5 +49,10 @@ void sparsemat_addto(sparsemat_t sm, int i, int j, double x);
 // Compute y = A*x, fixing the graph first
 void sparsemat_mvmult(sparsemat_t sm, double *x, double *y);
 
+// Squared Frobenius norm, fixing the graph first
+double sparsemat_norm2(sparsemat_t sm);
+
+
+
 //ldoc off
 #endif /* SPARSEMAT_H */

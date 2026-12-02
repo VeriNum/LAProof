@@ -114,3 +114,15 @@ void sparsemat_mvmult(sparsemat_t sm, double *x, double *y)
     sparsemat_fix_graph(sm);
     csr_matrix_vector_multiply(sm->u.csr, x, y);
 }
+
+/**
+ * ## Norm
+ *
+ * `sparsemat_norm2` fixes the graph, then computes the squared Frobenius
+ * norm with `csr_matrix_norm2`.
+ */
+double sparsemat_norm2(sparsemat_t sm)
+{
+    sparsemat_fix_graph(sm);
+    return csr_matrix_norm2(sm->u.csr);
+}

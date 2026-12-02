@@ -566,3 +566,32 @@ entailer!.
 replace (sparsemat_rows s) with (matrix_rows m) by lia.
 cancel.
 Qed.
+
+(** ** [sparsemat_norm2] *)
+
+Lemma body_sparsemat_norm2: semax_body Vprog Gprog f_sparsemat_norm2 sparsemat_norm2_spec.
+Proof.
+start_function.
+forward_call (s, p, gv).  (* sparsemat_fix_graph(sm) *)
+Intros csr.
+match goal with H: sparsemat_fixed s csr |- _ => rename H into FIX end.
+unfold sparsemat_csr. Intros q v ci rp.
+match goal with H: csr_matrix_wellformed csr |- _ => rename H into WF end.
+assert_PROP (isptr q) as Hq
+  by (unfold csr_rep', csr_tokens; Intros; to_cs; entailer!; isptr_fc).
+assert (Hb: Zlength (csr_vals csr) <= Int.max_signed /\
+            csr_rows csr < Int.max_signed /\ csr_cols csr < Int.max_signed) by
+  (repeat match goal with H: _ /\ _ |- _ => destruct H end; auto).
+destruct Hb as [Hb [Hr Hc]].
+forward.  (* t'2 = sm->u.csr *)
+all: try solve [entailer!; apply isptr_is_pointer_or_null; auto].
+forward_call (Ews, csr, q, v, ci, rp).  (* csr_matrix_norm2 *)
+all: try solve [repeat split; auto; rep_lia].
+Intros r.
+to_cs.
+forward.  (* return t'1 *)
+Exists csr r.
+entailer!.
+unfold sparsemat_csr. Exists q v ci rp.
+entailer!.
+Qed.

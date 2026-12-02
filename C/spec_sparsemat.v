@@ -212,7 +212,7 @@ Definition sparsemat_addto_spec :=
 
 (** ** Matrix-vector multiplication *)
 
-(** [sparsemat_mvmult] fixes the graph, then computes [y = A*x].
+(** [sparsemat_mvmult] fixes the graph, then computes [y = s*x].
   As in [spec_sparse.csr_matrix_vector_multiply_spec], the result is accurate
   only for finite inputs; before the graph is fixed, that means every matrix that
   [s] may represent is finite. *)
@@ -238,6 +238,24 @@ Definition sparsemat_mvmult_spec :=
         data_at shx (tarray tdouble (Zlength xv)) (map Vfloat xv) x;
         data_at shy (tarray tdouble (sparsemat_rows s)) (map Vfloat yv) y).
 
+(** ** Norm *)
+
+(** [sparsemat_norm2] fixes the graph, then returns the squared Frobenius norm
+  of the fixed [csr] (see [spec_sparse.csr_frobenius_norm2]).  Since
+  [csr_frobenius_norm2] assumes finiteness itself, no finiteness precondition is needed. *)
+Definition sparsemat_norm2_spec :=
+  DECLARE _sparsemat_norm2
+  WITH s: sparsemat, p: val, gv: globals
+  PRE [ tptr t_sparsemat ]
+    PROP ()
+    PARAMS (p) GLOBALS (gv)
+    SEP(sparsemat_rep Ews s p; mem_mgr gv)
+  POST [ tdouble ]
+   EX (csr: csr_matrix Tdouble) (r: ftype Tdouble),
+    PROP (sparsemat_fixed s csr; csr_frobenius_norm2 csr r)
+    RETURN (Vfloat r)
+    SEP(sparsemat_csr Ews csr p; mem_mgr gv).
+
 (** ** Interface *)
 
 (** The functions called from [sparsemat.c]: [free] (a subset of [MallocASI]),
@@ -246,11 +264,12 @@ Definition sparsemat_imports : funspecs :=
   [ free_spec' ] ++
   [ spec_alloc.surely_malloc_spec'; spec_alloc.double_clear_spec ] ++
   [ create_coo_matrix_spec; add_to_coo_matrix_spec; coo_to_csr_matrix_spec;
-    csr_find_spec; add_to_csr_matrix_spec; csr_matrix_vector_multiply_spec ].
+    csr_find_spec; add_to_csr_matrix_spec; csr_matrix_vector_multiply_spec;
+    csr_matrix_norm2_spec ].
 
 Definition SparsematASI : funspecs :=
   [ sparsemat_malloc_spec; sparsemat_free_spec; sparsemat_clear_spec;
     sparsemat_fix_graph_spec; sparsemat_get_spec; sparsemat_addto_spec;
-    sparsemat_mvmult_spec ].
+    sparsemat_mvmult_spec; sparsemat_norm2_spec ].
 
 Definition Gprog : funspecs := sparsemat_imports ++ SparsematASI.
