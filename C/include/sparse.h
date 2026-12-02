@@ -28,6 +28,13 @@ void *surely_malloc(size_t n);
 unsigned csr_matrix_rows(struct csr_matrix *m);
 
 /**
+ * `csr_matrix_norm2(m)` returns the squared Frobenius norm of m
+ * (the sum of squares of the stored entries), computed with `data_norm2`
+ * from `densemat.h`.
+ */
+double csr_matrix_norm2(struct csr_matrix *m);
+
+/**
  * The principal function here is `csr_row_vector_multiply`.
  * But in some applications (such as sweep-form Jacobi iteration) one might
  * want to multiply just one row of a CSR matrix by a dense vector,
@@ -101,6 +108,8 @@ void add_to_coo_matrix(struct coo_matrix *p, unsigned i, unsigned j, double x);
  *  of rearranging (sorting) the triples.
  */
 struct csr_matrix *coo_to_csr_matrix(struct coo_matrix *p);
+
+
 
 //ldoc off
 #endif

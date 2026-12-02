@@ -1349,6 +1349,7 @@ Qed.
 Lemma body_add_to_csr_matrix: semax_body Vprog Gprog f_add_to_csr_matrix add_to_csr_matrix_spec.
 Proof.
 start_function.
+rename H4 into Hgraph.
 forward_call (sh, csr, p, v, ci, rp, i, j).  (* k = csr_find(m,i,j) *)
 Intros k.
 pose proof (csr_rows_eq csr) as HR.
@@ -1382,4 +1383,150 @@ forward_if.
   entailer!!.
   unfold csr_rep'.
   entailer!!.
+Qed.
+
+(** * [csr_matrix_norm2] *)
+
+(** [norm2] as a left fold over the vector, with an arbitrary starting accumulator,
+  so that it can be split row by row. *)
+Section CSR_Norm2.
+Context {NAN: FPCore.Nans} {t: type}.
+
+Let norm2_step := fun (s x: ftype t) => BFMA x x s.
+
+Lemma norm2_fold_left: forall (l: list (ftype t)),
+  norm2 l = fold_left norm2_step l (Zconst t 0).
+Proof.
+intros. unfold norm2, dotprod. generalize (Zconst t 0).
+induction l; simpl; intros; auto.
+Qed.
+
+(** Summing the squares of a row's stored values gives the same result (up to [feq])
+  as summing the squares of the whole dense row: each zero adds [BFMA 0 0 s], which is [feq] to [s]. *)
+Lemma csr_row_rep_norm2: forall cols vals col_ind (row: list (ftype t)),
+  csr_row_rep cols vals col_ind row ->
+  forall a a', feq a a' ->
+  feq (fold_left norm2_step vals a) (fold_left norm2_step row a').
+Proof.
+induction 1; simpl; intros; auto.
+- apply IHcsr_row_rep.
+  etransitivity; [eassumption | ].
+  symmetry. apply BFMA_zero1, strict_feq_i, finite_0.
+- apply IHcsr_row_rep. unfold norm2_step. apply BFMA_mor; auto; reflexivity.
+Qed.
+
+(** The stored values of rows [0..rows), in order, are [val[row_ptr[0] .. row_ptr[rows])]. *)
+Lemma csr_norm2_correct: forall (csr: csr_matrix t) (m: matrix t),
+  csr_to_matrix csr m ->
+  feq (norm2 (sublist (Znth 0 (csr_row_ptr csr)) (Znth (Zlength m) (csr_row_ptr csr)) (csr_vals csr)))
+      (norm2 (concat m)).
+Proof.
+intros csr m H.
+destruct H as [Hrp [Hvals [_ [Hsort Hrows]]]].
+rewrite !norm2_fold_left.
+assert (Hk: forall k, 0 <= k <= Zlength m -> forall a a', feq a a' ->
+   feq (fold_left norm2_step (sublist (Znth 0 (csr_row_ptr csr)) (Znth k (csr_row_ptr csr)) (csr_vals csr)) a)
+       (fold_left norm2_step (concat (sublist 0 k m)) a')). {
+  intros k [Hk0 Hkn]. revert Hkn. pattern k. apply Wf_Z.natlike_ind; auto; clear k Hk0.
+  - intros _ a a' Ha. rewrite !sublist_nil. simpl. auto.
+  - intros k Hk0 IH Hkn a a' Ha. unfold Z.succ in *.
+    pose proof (rowptr_sorted_e _ Hsort 0 k ltac:(lia)).
+    pose proof (rowptr_sorted_e _ Hsort k (k+1) ltac:(lia)).
+    pose proof (rowptr_sorted_e _ Hsort (k+1) (Zlength m) ltac:(lia)).
+    rewrite (sublist_split (Znth 0 (csr_row_ptr csr)) (Znth k (csr_row_ptr csr))) by lia.
+    rewrite (sublist_split 0 k (k+1)) by lia.
+    rewrite sublist_len_1 by lia.
+    rewrite concat_app, !fold_left_app. simpl. rewrite app_nil_r.
+    apply (csr_row_rep_norm2 _ _ _ _ (Hrows k ltac:(lia))).
+    apply IH; auto. lia.
+}
+rewrite <- (sublist_same 0 (Zlength m) m) at 2 by auto.
+apply Hk; auto. split; [ apply Zlength_nonneg | lia].
+Qed.
+
+End CSR_Norm2.
+
+(** [data_norm2_spec] comes from [spec_densemat], whose [data_at]s use
+  [spec_densemat.CompSpecs]; these instances let [forward_call] convert. *)
+#[local] Instance change_composite_env_densemat :
+  change_composite_env spec_densemat.CompSpecs CompSpecs.
+Proof. make_cs_preserve spec_densemat.CompSpecs CompSpecs. Defined.
+
+#[local] Instance change_composite_env_densemat' :
+  change_composite_env CompSpecs spec_densemat.CompSpecs.
+Proof. make_cs_preserve CompSpecs spec_densemat.CompSpecs. Defined.
+
+(** An array of doubles means the same under either [CompSpecs]. *)
+Lemma data_at_tdouble_densemat: forall sh n vl p,
+  @data_at spec_densemat.CompSpecs sh (tarray tdouble n) vl p =
+  @data_at CompSpecs sh (tarray tdouble n) vl p.
+Proof.
+intros.
+pose proof (@data_at_change_composite spec_densemat.CompSpecs CompSpecs _
+              sh (tarray tdouble n) vl vl (JMeq_refl _) eq_refl).
+rewrite H. reflexivity.
+Qed.
+
+Lemma body_csr_matrix_norm2: semax_body Vprog Gprog f_csr_matrix_norm2 csr_matrix_norm2_spec.
+Proof.
+start_function.
+unfold csr_rep'. Intros.
+pose proof (csr_rows_eq csr) as HR.
+inversion_clear H as [Hr Hc Hvc Hvr Hsort _].
+forward.  (* val = m->val *)
+forward.  (* row_ptr = m->row_ptr *)
+forward.  (* rows = m->rows *)
+forward.  (* lo = row_ptr[0] *)
+forward.  (* hi = row_ptr[rows] *)
+set (lo := Znth 0 (csr_row_ptr csr)) in *.
+set (hi := Znth (csr_rows csr) (csr_row_ptr csr)) in *.
+set (N := Zlength (csr_col_ind csr)) in *.
+pose proof (rowptr_sorted_e _ Hsort 0 (csr_rows csr) ltac:(lia)) as Hlh.
+fold lo hi in Hlh.
+(* split the val array at lo *)
+assert_PROP (field_compatible (tarray tdouble N) [] v) by entailer!.
+assert (Hsplit: csr_vals csr = sublist 0 lo (csr_vals csr) ++ sublist lo N (csr_vals csr))
+  by (rewrite <- sublist_split by lia; rewrite sublist_same by lia; auto).
+replace (map Vfloat (csr_vals csr))
+  with (map Vfloat (sublist 0 lo (csr_vals csr)) ++ map Vfloat (sublist lo N (csr_vals csr)))
+  by (rewrite <- map_app; f_equal; symmetry; exact Hsplit).
+rewrite (split2_data_at_Tarray_app lo N) by list_solve.
+(* [data_norm2_spec] quantifies over [list (ftype the_type)], so state the length there;
+  [the_type] is [Tdouble], but [lia] treats [Zlength] at different types as different atoms. *)
+assert (Hlen: @Zlength (ftype spec_densemat.the_type) (sublist lo N (csr_vals csr)) = N - lo).
+{ assert (Hl: Zlength (sublist lo N (csr_vals csr)) = N - lo) by (rewrite Zlength_sublist; lia).
+  exact Hl. }
+forward_call (sh, sublist lo N (csr_vals csr), field_address0 (tarray tdouble N) (SUB lo) v).
+- (* arguments: val + lo, (int)(hi - lo) *)
+  entailer!!. rewrite Hlen. simpl.
+  rewrite field_address0_offset by auto with field_compatible.
+  simpl. rewrite Z.add_0_l, <- Hvr, Hvc. reflexivity.
+- change spec_densemat.the_ctype with tdouble.
+  rewrite Hlen.
+  change (map spec_densemat.val_of_float (sublist lo N (csr_vals csr)))
+    with (map Vfloat (sublist lo N (csr_vals csr))).
+  cancel.
+- change spec_densemat.the_ctype with tdouble.
+  rewrite Hlen.
+  change (map spec_densemat.val_of_float (sublist lo N (csr_vals csr)))
+    with (map Vfloat (sublist lo N (csr_vals csr))).
+  change (spec_densemat.val_of_float (norm2 (sublist lo N (csr_vals csr))))
+    with (Vfloat (norm2 (sublist lo N (csr_vals csr)))).
+  (* rejoin the val array *)
+  rewrite data_at_tdouble_densemat.
+  gather_SEP (data_at sh (tarray tdouble lo) _ v) (data_at sh (tarray tdouble (N - lo)) _ _).
+  rewrite <- (split2_data_at_Tarray_app lo N) by list_solve.
+  rewrite <- map_app.
+  assert (Hsplit': @app float (sublist 0 lo (csr_vals csr)) (sublist lo N (csr_vals csr)) = csr_vals csr)
+    by (symmetry; exact Hsplit).
+  rewrite Hsplit'.
+  forward.  (* return r *)
+  Exists (norm2 (sublist (Znth 0 (csr_row_ptr csr)) (Zlength (csr_col_ind csr)) (csr_vals csr))).
+  entailer!!.
+  + intros m Hm _.
+    assert (Hm': Zlength m = csr_rows csr) by (destruct Hm; lia).
+    pose proof (csr_norm2_correct csr m Hm) as Hn.
+    rewrite Hm', <- Hvr, Hvc in Hn.
+    exact Hn.
+  + unfold csr_rep'. cancel.
 Qed.

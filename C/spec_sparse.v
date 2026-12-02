@@ -1,6 +1,7 @@
 Require Import VST.floyd.proofauto.
 From VSTlib Require Import spec_malloc.
 From LAProof.C Require Import floatlib sparse sparse_model distinct spec_alloc.
+From LAProof.C Require spec_densemat. 
 From vcfloat Require Import FPStdCompCert FPStdLib.
 Require Import VSTlib.spec_math.
 
@@ -370,7 +371,8 @@ Definition add_to_csr_matrix_spec :=
          csr_matrix_wellformed csr;
          0 <= i < csr_rows csr; csr_rows csr <= Int.max_unsigned;
          csr_cols csr <= Int.max_unsigned;
-         0 <= j <= Int.max_unsigned)
+         0 <= j <= Int.max_unsigned;
+         csr_graph csr i j)  (* (i,j) is already in the sparsity pattern *)
     PARAMS( p; Vint (Int.repr i); Vint (Int.repr j); Vfloat x)
     SEP (csr_rep' sh csr v ci rp p)
  POST [ tvoid ]
@@ -378,6 +380,36 @@ Definition add_to_csr_matrix_spec :=
     PROP(csr_find_result csr i j k)
     RETURN( )
     SEP (csr_rep' sh (csr_add_at csr i k x) v ci rp p).
+
+(** [csr_frobenius_norm2 csr x]: [x] is the squared Frobenius norm of the matrix
+  that [csr] represents, computed (up to [feq]) by [norm2] over its entries in
+  row-major order.  Entries outside the sparsity pattern are zero, so they do not
+  matter; the finiteness hypothesis is needed for that, as in the multiply specs.
+
+  We do not reuse [spec_densemat.frobenius_norm2], because it sums in column-major order ([norm2 (column_major M)]), while
+  [csr_matrix_norm2] sums row by row. *)
+Definition csr_frobenius_norm2 {NAN: FPCore.Nans} {t} (csr: csr_matrix t) (x: ftype t) : Prop :=
+  forall m, csr_to_matrix csr m ->
+    Forall (Forall finite) m ->
+    feq x (norm2 (concat m)).
+
+(** [csr_matrix_norm2] returns the squared Frobenius norm of [csr]
+  (see [csr_frobenius_norm2]). *)
+Definition csr_matrix_norm2_spec :=
+ DECLARE _csr_matrix_norm2
+ WITH sh: share, csr: csr_matrix Tdouble, p: val, v: val, ci: val, rp: val
+ PRE [ tptr t_csr ]
+    PROP(readable_share sh;
+         csr_matrix_wellformed csr;
+         csr_rows csr <= Int.max_unsigned;
+         Zlength (csr_vals csr) <= Int.max_signed)
+    PARAMS( p )
+    SEP (csr_rep' sh csr v ci rp p)
+ POST [ tdouble ]
+   EX s: ftype Tdouble,
+    PROP(csr_frobenius_norm2 csr s)
+    RETURN( Vfloat s )
+    SEP (csr_rep' sh csr v ci rp p).
 
 Definition SparseASI : funspecs := [
    csr_matrix_rows_spec;
@@ -387,11 +419,13 @@ Definition SparseASI : funspecs := [
    csr_find_spec; add_to_csr_matrix_spec;
    coo_count_spec; swap_spec; coo_quicksort_spec; 
    add_to_coo_matrix_spec; coo_to_csr_matrix_spec;
-   coo_less_spec; create_coo_matrix_spec
+   coo_less_spec; create_coo_matrix_spec;
+   csr_matrix_norm2_spec
  ].
 
 
-Definition sparse_imports := [fma_spec] ++ [spec_alloc.surely_malloc_spec'; spec_alloc.exit_spec].
+Definition sparse_imports := [fma_spec] ++ [spec_alloc.surely_malloc_spec'; spec_alloc.exit_spec]
+                            ++ [spec_densemat.data_norm2_spec].
 
 Definition Gprog: funspecs := sparse_imports ++ SparseASI.
 

@@ -27,4 +27,5 @@ Definition SparseVSU {NAN : FPCore.Nans}: VSU nil sparse_imports ltac:(QPprog pr
 - solve_SF_internal body_coo_to_csr_matrix.
 - solve_SF_internal body_coo_less.
 - solve_SF_internal body_create_coo_matrix.
+- solve_SF_internal body_csr_matrix_norm2.
 Qed.

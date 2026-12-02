@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <sparse.h>
+#include <densemat.h>
 
 //ldoc on
 /**
@@ -37,6 +38,24 @@ void csr_matrix_vector_multiply (struct csr_matrix *m, double *v, double *p) {
  */
 unsigned csr_matrix_rows (struct csr_matrix *m) {
   return m->rows;
+}
+
+/**
+ * csr_matrix_norm2(m)
+ *     returns the squared Frobenius norm of m, that is, the sum of the
+ *     squares of the stored entries val[row_ptr[0] .. row_ptr[rows]).
+ *     Entries outside the sparsity pattern are zero and contribute nothing.
+ *     Assumes the number of stored entries fits in an int
+ *     (data_norm2 takes an int length).
+ */
+double csr_matrix_norm2 (struct csr_matrix *m) {
+  double *val = m->val;
+  unsigned *row_ptr = m->row_ptr;
+  unsigned rows = m->rows;
+  unsigned lo = row_ptr[0];
+  unsigned hi = row_ptr[rows];
+  double r = data_norm2(val + lo, (int) (hi - lo));
+  return r;
 }
 
 /**
