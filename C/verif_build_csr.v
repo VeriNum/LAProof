@@ -13,6 +13,7 @@ Open Scope logic.
 Lemma body_add_to_coo_matrix: semax_body Vprog Gprog f_add_to_coo_matrix add_to_coo_matrix_spec.
 Proof.
 start_function.
+unfold coo_rep'. Intros.
 forward.
 forward.
 forward_if (Zlength (coo_entries coo) < maxn).
@@ -31,8 +32,7 @@ forward.
 rewrite <- !repeat_Zrepeat.
 rewrite !upd_init by (try lia; list_solve).
 rewrite !repeat_Zrepeat.
-unfold coo_rep.
-Exists maxn rp cp vp.
+unfold coo_rep'.
 entailer!!.
 -
 unfold add_to_coo; simpl.
@@ -98,6 +98,7 @@ Ltac freeze_tac L name ::=
 Lemma body_coo_count: semax_body Vprog Gprog f_coo_count coo_count_spec.
 Proof.
 start_function.
+unfold coo_rep'. Intros.
 forward.
 forward.
 forward.
@@ -228,8 +229,7 @@ forward_for_simple_bound n (* for (i=0;i<n; i++) *)
  Intros count r c.
  thaw FR1.
  forward.
- unfold coo_rep.
- Exists maxn rp cp vp.
+ unfold coo_rep'.
  entailer!!.
  autorewrite with sublist. auto.
 Qed.
@@ -262,11 +262,31 @@ Lemma fold_csr_rep': forall sh (csr: csr_matrix Tdouble) (v: val) (ci: val) (rp:
   |-- csr_rep' sh csr v ci rp p.
 Proof. intros. unfold csr_rep'. cancel. Qed.
 
+(** [coo_csr] relates a sorted COO matrix to a CSR matrix with the same graph. *)
+Lemma coo_csr_graph: forall (coo: coo_matrix Tdouble) csr,
+  coo_matrix_wellformed coo -> coo_csr coo csr ->
+  forall i j, coo_graph coo i j <-> csr_graph csr i j.
+Proof.
+intros coo csr WF H i j. inversion_clear H.
+unfold coo_graph, csr_graph. split.
+- intros Hin.
+  apply list_in_map_inv in Hin. destruct Hin as [e [He Hin]].
+  apply In_Znth in Hin. destruct Hin as [h [Hh Heq]].
+  pose proof (coo_csr_entries h Hh) as Hc.
+  rewrite Heq, <- He in Hc. simpl in Hc. destruct Hc as [Hk [Hcol _]].
+  destruct WF as [_ WF]. rewrite Forall_forall in WF.
+  assert (Hb := WF e ltac:(rewrite <- Heq; apply Znth_In; auto)).
+  rewrite <- He in Hb. simpl in Hb.
+  split. rewrite <- coo_csr_rows. lia.
+  eexists; split; eauto.
+- intros [Hi [k [Hk Hj]]]. subst j. apply coo_csr_zeros; auto. rewrite coo_csr_rows; auto.
+Qed.
+
 Lemma body_coo_to_csr_matrix: semax_body Vprog Gprog f_coo_to_csr_matrix coo_to_csr_matrix_spec.
 Proof.
 start_function.
-unfold coo_rep.
-Intros maxn rp cp vp.
+unfold coo_rep'.
+Intros.
 assert_PROP (sizeof tdouble * Zlength(coo_entries coo) <= Ptrofs.max_unsigned) as Hbound. {
   entailer. apply prop_right. clear - H0 H12.
   autorewrite with sublist in H12.
@@ -275,10 +295,10 @@ assert_PROP (sizeof tdouble * Zlength(coo_entries coo) <= Ptrofs.max_unsigned) a
 }
 forward.  (* n = p->n; *)
 set (n := Zlength (coo_entries coo)).
-forward_call (sh,coo,p,0,n).  (* coo_quicksort(p,0,n); *)
-  unfold coo_rep; Exists maxn rp cp vp; entailer!!.
+forward_call (sh,coo,p,maxn,rp,cp,vp,0,n).  (* coo_quicksort(p,0,n); *)
+  unfold coo_rep'; entailer!!.
 Intros coo'.
-clear rp cp vp.
+clear H6 H7. (* entries outside [0,n) are unchanged: vacuous here *)
 eapply coo_matrix_wellformed_equiv in H; try apply H4.
 generalize H4; intros [? [? ?]].
 apply Permutation_Zlength in H8.
@@ -288,8 +308,9 @@ set (n := Zlength (coo_entries coo')).
 autorewrite with sublist in H5.
 rewrite H6 in H2. rewrite H7 in H3.
 clear H6 H7 H8.
-clear maxn H0 H1.
-forward_call.  (* k = coo_count(p); *)
+clear H0 H1.
+forward_call (sh, coo', p, maxn, rp, cp, vp).  (* k = coo_count(p); *)
+unfold coo_rep'. Intros.
 set (k := count_distinct _).
 forward. (* rows = p->rows; *)
 assert_PROP (n <= maxn <= Int.max_signed) as Hn by entailer!.
@@ -617,32 +638,33 @@ Ltac entailer_for_return ::= idtac.
    forward. (* return q; *)
    entailer!!.
    destruct (partial_CSR_properties _ _ _ _ H16)
-    as [m [csr [H6a [H6b [H6c [H6d [H6e [H6f [H6g [H6h H6i]]]]]]]]]].
+    as [m [csr [H6a [H6b [H6c [H6d [H6e [H6f [H6g [H6h [H6i [H6wf H6cc]]]]]]]]]]]].
    fold k in H6f, H6i.
-   Exists coo' csr m q.
    assert (Hcoo: coo_to_matrix coo m). {
      eapply coo_to_matrix_equiv; try eassumption.
      apply coo_matrix_equiv_symm; auto.
    }
+   assert (Hcols: coo_cols coo = csr_cols csr)
+     by (destruct H4 as [_ [? _]]; congruence).
+   assert (Hlen: Zlength (csr_vals csr) <= Zlength (coo_entries coo)). {
+     destruct H4 as [_ [_ Hp]]. apply Permutation_Zlength in Hp. fold n in Hbound'. lia.
+   }
+   assert (Hgraph: forall i j, coo_graph coo i j <-> csr_graph csr i j). {
+     intros i j. rewrite <- (coo_csr_graph coo' csr H H6cc i j).
+     destruct H4 as [_ [_ Hp]]. unfold coo_graph.
+     split; apply Permutation_in, Permutation_map; auto. apply Permutation_sym; auto.
+   }
+   Exists coo' csr m q val_p colind_p rowptr_p.
    thaw FR1.
-   entailer!!.
-   sep_apply fold_coo_rep; auto.
-   fold n. split3; try lia. split3; try lia; auto.
-   rewrite H6c, H6d.
    assert_PROP (matrix_rows m = csr_rows csr) as Hrows'. {
     entailer. apply prop_right. destruct csr.
     unfold sparse_model.csr_rows, sparse_model.csr_row_ptr in *. simpl. list_solve.
    }
-   rewrite Hrows'.
+   unfold coo_rep', csr_tokens.
+   entailer!!.
+   rewrite H6c, H6d, Hrows'.
    fold t_csr.
    rewrite <- H6f.
    sep_apply fold_csr_rep'.
-   unfold csr_token, csr_rep.
-   Exists csr H6a.
-   Exists val_p colind_p rowptr_p.
-   unfold csr_token'.
-   Exists val_p colind_p rowptr_p.
    cancel.
-   apply -> wand_sepcon_adjoint.
-   rewrite H6f, H6i. cancel.
 Qed.

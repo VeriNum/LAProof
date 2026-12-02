@@ -1,6 +1,7 @@
 #include <stdlib.h>
 #include <math.h>
 #include <sparse.h>
+#include <densemat.h>
 
 //ldoc on
 /**
@@ -40,6 +41,24 @@ unsigned csr_matrix_rows (struct csr_matrix *m) {
 }
 
 /**
+ * csr_matrix_norm2(m)
+ *     returns the squared Frobenius norm of m, that is, the sum of the
+ *     squares of the stored entries val[row_ptr[0] .. row_ptr[rows]).
+ *     Entries outside the sparsity pattern are zero and contribute nothing.
+ *     Assumes the number of stored entries fits in an int
+ *     (data_norm2 takes an int length).
+ */
+double csr_matrix_norm2 (struct csr_matrix *m) {
+  double *val = m->val;
+  unsigned *row_ptr = m->row_ptr;
+  unsigned rows = m->rows;
+  unsigned lo = row_ptr[0];
+  unsigned hi = row_ptr[rows];
+  double r = data_norm2(val + lo, (int) (hi - lo));
+  return r;
+}
+
+/**
  * Alternate form, for multiplying just one row of a CSR matrix by a dense vector
  */
 double csr_row_vector_multiply(struct csr_matrix *m, double *v, unsigned i) {
@@ -61,6 +80,42 @@ void csr_matrix_vector_multiply_byrows (struct csr_matrix *m, double *v, double 
   unsigned i, rows=csr_matrix_rows(m);
   for (i=0; i<rows; i++)
     p[i]=csr_row_vector_multiply(m,v,i);
+}
+
+/**
+ * csr_find(m,i,j)
+ *     returns the index k in val/col_ind of entry (i,j),
+ *     or row_ptr[i+1] if (i,j) is not in the sparsity pattern.
+ *     Within a row, the column indices are strictly increasing,
+ *     so we use binary search.
+ */
+unsigned csr_find(struct csr_matrix *m, unsigned i, unsigned j) {
+  unsigned *col_ind = m->col_ind;
+  unsigned *row_ptr = m->row_ptr;
+  unsigned lo=row_ptr[i], end=row_ptr[i+1], hi=end;
+  while (lo<hi) {  /* if (i,j) is in row i, it is in [lo,hi) */
+    unsigned mid = lo+(hi-lo)/2;
+    unsigned c = col_ind[mid];
+    if (c==j)
+      return mid;
+    else if (c<j)
+      lo=mid+1;
+    else
+      hi=mid;
+  }
+  return end;
+}
+
+/**
+ * add_to_csr_matrix(m,i,j,x)
+ *     adds x to entry (i,j) of the CSR matrix m.
+ *     Precondition: (i,j) is in the sparsity pattern;
+ *     if it is not, m is unchanged. (silent failure)
+ */
+void add_to_csr_matrix(struct csr_matrix *m, unsigned i, unsigned j, double x) {
+  unsigned k = csr_find(m,i,j);
+  if (k!=m->row_ptr[i+1])
+    m->val[k] += x;
 }
 
 void exit(int code);

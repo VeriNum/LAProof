@@ -28,6 +28,13 @@ void *surely_malloc(size_t n);
 unsigned csr_matrix_rows(struct csr_matrix *m);
 
 /**
+ * `csr_matrix_norm2(m)` returns the squared Frobenius norm of m
+ * (the sum of squares of the stored entries), computed with `data_norm2`
+ * from `densemat.h`.
+ */
+double csr_matrix_norm2(struct csr_matrix *m);
+
+/**
  * The principal function here is `csr_row_vector_multiply`.
  * But in some applications (such as sweep-form Jacobi iteration) one might
  * want to multiply just one row of a CSR matrix by a dense vector,
@@ -37,6 +44,15 @@ unsigned csr_matrix_rows(struct csr_matrix *m);
 void csr_matrix_vector_multiply (struct csr_matrix *m, double *v, double *p);
 double csr_row_vector_multiply(struct csr_matrix *m, double *v, unsigned i);
 void csr_matrix_vector_multiply_byrows (struct csr_matrix *m, double *v, double *p);
+
+/**
+ * `csr_find(m,i,j)` returns the index of entry (i,j) in the `val` and
+ * `col_ind` arrays, or `row_ptr[i+1]` if (i,j) is not in the sparsity pattern.
+ * `add_to_csr_matrix(m,i,j,x)` adds x to entry (i,j), which must already be
+ * in the sparsity pattern (if it is not, the matrix is unchanged).
+ */
+unsigned csr_find(struct csr_matrix *m, unsigned i, unsigned j);
+void add_to_csr_matrix(struct csr_matrix *m, unsigned i, unsigned j, double x);
 
 /**
  * The following test scaffolding is not proved correct.
@@ -92,6 +108,8 @@ void add_to_coo_matrix(struct coo_matrix *p, unsigned i, unsigned j, double x);
  *  of rearranging (sorting) the triples.
  */
 struct csr_matrix *coo_to_csr_matrix(struct coo_matrix *p);
+
+
 
 //ldoc off
 #endif
