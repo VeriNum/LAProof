@@ -5,14 +5,34 @@
 
 //ldoc on
 /**
- * # `sparsemat.h`: Sparse matrix operations
+ * # `sparsemat.h`: Sparse matrices in COO or CSR format
  *
- * A `sparsemat_t` is built in two phases.  While it is being assembled,
- * entries may be added at any position, and the set of positions added to
- * so far forms the matrix's sparsity pattern ("graph").  The first operation
- * that reads the matrix (multiplication, norm, printing, ...) fixes the graph.
- * After that, entries can still be added to or cleared, but only at positions
- * already in the graph.
+ * A `sparsemat_t` wraps a sparse matrix that is stored in one of two
+ * formats, and it moves from the first to the second at most once.
+ *
+ * 1. **Assembly (COO).**  A new matrix is stored in coordinate (COO)
+ *    format.  Entries may be added at any position, and the set of
+ *    positions added so far forms the matrix's sparsity pattern (its
+ *    "graph").
+ * 2. **Fixed graph (CSR).**  The first operation that reads the matrix
+ *    (getting an entry, multiplication, norm) converts it to compressed
+ *    sparse row (CSR) format, summing duplicate entries.  This fixes the
+ *    graph.  Entries can still be added to or cleared, but only at
+ *    positions already in the graph.
+ *
+ * The table shows what each function does in each format.
+ * "Converts" means that, on a COO matrix, the function first converts it
+ * to CSR and then works on the CSR matrix.
+ *
+ * | Function           | COO (graph not fixed)          | CSR (graph fixed)                  |
+ * |--------------------|--------------------------------|------------------------------------|
+ * | `sparsemat_malloc` | creates an empty COO matrix    | n/a                                |
+ * | `sparsemat_free`   | frees the matrix               | frees the matrix                   |
+ * | `sparsemat_clear`  | zeroes all stored values       | zeroes all stored values           |
+ * | `sparsemat_addto`  | appends `(i,j,x)`, any `(i,j)` | adds `x`; `(i,j)` must be in graph |
+ * | `sparsemat_get`    | converts                       | returns entry `(i,j)`              |
+ * | `sparsemat_mvmult` | converts                       | computes `y = A*x`                 |
+ * | `sparsemat_norm2`  | converts                       | squared Frobenius norm             |
  *
  * Clients should not access the fields directly; use the functions below.
  */
