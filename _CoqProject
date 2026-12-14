@@ -19,7 +19,6 @@ accuracy_proofs/gemv_acc.v
 accuracy_proofs/vec_op_acc.v
 accuracy_proofs/gemm_acc.v
 accuracy_proofs/export.v
-accuracy_proofs/libvalidsdp.v
 accuracy_proofs/solve_model.v
 
 C/floatlib.v
@@ -50,3 +49,19 @@ C/build_csr.v
 C/verif_build_csr.v
 C/distinct.v
 C/partial_csr.v
+
+C/cblas/ddot.v
+C/cblas/ddot_model.v
+C/cblas/spec_ddot.v
+C/cblas/verif_ddot.v
+
+C/cblas/dasum.v
+C/cblas/asum_model.v
+C/cblas/spec_dasum.v
+C/cblas/verif_dasum.v
+
+C/cblas/dscal.v
+C/cblas/scal_model.v
+C/cblas/stride_model.v
+C/cblas/spec_dscal.v
+C/cblas/verif_dscal.v
