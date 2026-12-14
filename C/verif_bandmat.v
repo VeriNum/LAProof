@@ -121,7 +121,10 @@ forward_call (bandmat_data_offset + Z.of_nat m * Z.of_nat (S b) * sizeof(tdouble
           rewrite (Ptrofs.unsigned_repr _ Hi8).
           destruct Halign as [x Hx].
           unfold natural_alignment in Hx.
-          exists (2*x + 2 + 2*i0)%Z. lia.
+          (* [Archi.align_float64] is 4 or 8 depending on the target; 8 covers both *)
+          apply Z.divide_trans with 8%Z.
+          { apply Z.mod_divide; [discriminate | reflexivity]. }
+          exists (x + 1 + i0)%Z. lia.
       * sep_apply data_at__data_at.
         apply derives_refl'. f_equal.
         symmetry.
